@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-sand: #f7f2e8;
+  --bg-soil: #e1d2b7;
+  --ink: #18230f;
+  --ink-soft: #3a4b2f;
+  --accent: #cf5c2e;
+  --accent-deep: #b24a21;
+  --card: #fffdf8;
+  --line: #32422433;
+  font-family: "Outfit", "Trebuchet MS", "Verdana", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 18%, #dbe7cb 0%, transparent 40%),
+    radial-gradient(circle at 88% 8%, #f6d9bb 0%, transparent 34%),
+    linear-gradient(155deg, var(--bg-sand) 0%, var(--bg-soil) 100%);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.hero-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-shell::before {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 999px;
+  background: #cf5c2e1c;
+  right: -130px;
+  bottom: -170px;
+  filter: blur(1px);
+}
+
+.fade-up {
+  animation: fadeUp 0.6s ease-out both;
+}
+
+.fade-up-delay {
+  animation: fadeUp 0.8s ease-out both;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

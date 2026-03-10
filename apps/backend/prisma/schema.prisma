@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  FARMER
+  OWNER
+  ADMIN
+}
+
+enum OwnerType {
+  INDIVIDUAL
+  BUSINESS
+}
+
+enum EquipmentCategory {
+  TRACTOR
+  ROTAVATOR
+  HARVESTER
+  THRESHER
+  SPRAYER
+  TROLLEY
+  OTHER
+}
+
+enum EquipmentCondition {
+  NEW
+  GOOD
+  FAIR
+  OLD
+}
+
+enum DeliveryMode {
+  PICKUP_ONLY
+  OWNER_DELIVERS
+}
+
+enum FuelPolicy {
+  RENTER_PAYS
+  OWNER_PAYS
+  INCLUDED
+}
+
+enum AvailabilityBlockReason {
+  MAINTENANCE
+  OWNER_BLOCK
+  OTHER
+}
+
+enum BookingStatus {
+  REQUESTED
+  CONFIRMED
+  CANCELLED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum PriceUnit {
+  HOURLY
+  HALF_DAY
+  FULL_DAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+  FAILED
+}
+
+enum DepositStatus {
+  NOT_REQUIRED
+  HELD
+  RELEASED
+  PARTIALLY_WITHHELD
+  WITHHELD
+}
+
+enum ExtensionStatus {
+  NONE
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id             String        @id @default(uuid()) @db.Uuid
+  role           UserRole
+  fullName       String
+  phone          String        @unique
+  email          String?       @unique
+  hashedPassword String?
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  ownerProfile   OwnerProfile?
+  ownedEquipment Equipment[]   @relation("EquipmentOwner")
+  renterBookings Booking[]     @relation("BookingRenter")
+  ownerBookings  Booking[]     @relation("BookingOwner")
+}
+
+model OwnerProfile {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @unique @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownerType        OwnerType
+  businessName     String?
+  serviceRadiusKm  Int       @default(10)
+  baseLocationText String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Equipment {
+  id                   String             @id @default(uuid()) @db.Uuid
+  ownerId              String             @db.Uuid
+  owner                User               @relation("EquipmentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  category             EquipmentCategory
+  title                String
+  description          String             @db.Text
+  brand                String?
+  model                String?
+  year                 Int?
+  condition            EquipmentCondition
+  locationText         String
+  deliveryMode         DeliveryMode
+  deliveryFee          Decimal?           @db.Decimal(10, 2)
+  requiresOperator     Boolean            @default(false)
+  fuelPolicy           FuelPolicy
+  minBookingHours      Int                @default(2)
+  baseRateCentsPerHour Int
+  isActive             Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  photos               EquipmentPhoto[]
+  availabilityBlocks   AvailabilityBlock[]
+  bookings             Booking[]
+
+  @@index([ownerId])
+  @@index([category])
+  @@index([locationText])
+}
+
+model EquipmentPhoto {
+  id          String    @id @default(uuid()) @db.Uuid
+  equipmentId String    @db.Uuid
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  url         String
+  sortOrder   Int       @default(0)
+
+  @@index([equipmentId, sortOrder])
+}
+
+model AvailabilityBlock {
+  id          String                  @id @default(uuid()) @db.Uuid
+  equipmentId String                  @db.Uuid
+  equipment   Equipment               @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  startAt     DateTime
+  endAt       DateTime
+  reason      AvailabilityBlockReason
+  note        String?
+
+  // endAt > startAt must be enforced at application/service layer.
+  @@index([equipmentId, startAt])
+}
+
+model Booking {
+  id                   String        @id @default(uuid()) @db.Uuid
+  equipmentId          String        @db.Uuid
+  equipment            Equipment     @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  renterId             String        @db.Uuid
+  renter               User          @relation("BookingRenter", fields: [renterId], references: [id], onDelete: Restrict)
+  ownerId              String        @db.Uuid
+  owner                User          @relation("BookingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  status               BookingStatus @default(REQUESTED)
+  startAt              DateTime
+  endAt                DateTime
+  priceUnit            PriceUnit
+  baseRateCentsPerHour Int
+  minBookingHours      Int
+  deliveryRequested    Boolean       @default(false)
+  deliveryFeeCents     Int           @default(0)
+  requiresOperator     Boolean       @default(false)
+  operatorFeeCents     Int           @default(0)
+  subtotalCents        Int
+  depositCents         Int           @default(0)
+  depositStatus        DepositStatus @default(NOT_REQUIRED)
+  depositWithheldCents Int           @default(0)
+  totalCents           Int
+  paymentStatus        PaymentStatus @default(PENDING)
+  cancellationReason   String?
+  extensionRequestedUntil DateTime?
+  extensionStatus      ExtensionStatus @default(NONE)
+  extensionDecisionNote String?
+  lastPricedAt         DateTime?
+  startChecklistJson   Json?
+  endChecklistJson     Json?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  events               BookingEvent[]
+
+  @@index([equipmentId, startAt])
+  @@index([renterId, createdAt])
+  @@index([ownerId, createdAt])
+}
+
+model BookingEvent {
+  id         String        @id @default(uuid()) @db.Uuid
+  bookingId  String        @db.Uuid
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fromStatus BookingStatus?
+  toStatus   BookingStatus
+  note       String?
+  createdAt  DateTime      @default(now())
+
+  @@index([bookingId])
+}
